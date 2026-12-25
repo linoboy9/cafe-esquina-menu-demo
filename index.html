@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8">
+  <title>Café Esquina | Menú</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #292820;
+      --muted: #777469;
+      --paper: #f5f1e8;
+      --card: #fffdf8;
+      --accent: #49624c;
+      --accent-dark: #344a37;
+      --line: #e7e1d5;
+      --soft: #edf0e7;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+
+    .shell {
+      width: min(100% - 32px, 760px);
+      margin: 0 auto;
+      padding: 28px 0 52px;
+    }
+
+    .topbar, .brand-row, .section-heading, .dish-top, .admin-item, .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar { margin-bottom: 20px; }
+    .eyebrow {
+      margin: 0;
+      color: var(--muted);
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 16px;
+      background: var(--accent);
+      color: white;
+      font-weight: 700;
+      transition: background .15s ease, transform .15s ease;
+    }
+    .button:hover { background: var(--accent-dark); transform: translateY(-1px); }
+    .button.secondary {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+    }
+    .button.secondary:hover { background: #f1ede4; }
+    .button.small { padding: 8px 12px; font-size: .88rem; }
+    .button.danger { background: #9c3d32; }
+    .button.danger:hover { background: #7d3028; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      padding: clamp(24px, 6vw, 48px);
+      background:
+        radial-gradient(ellipse at 92% 10%, rgba(233, 196, 128, .44), transparent 34%),
+        linear-gradient(135deg, #dce2d2, #b9c9b3 58%, #d7d4be);
+      min-height: 220px;
+    }
+    .hero::after {
+      position: absolute;
+      right: -28px;
+      bottom: -96px;
+      width: 250px;
+      height: 250px;
+      border: 1px solid rgba(52, 74, 55, .22);
+      border-radius: 50%;
+      content: "";
+      box-shadow: 0 0 0 20px rgba(255,255,255,.07), 0 0 0 42px rgba(255,255,255,.06);
+    }
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 14px;
+      background: var(--accent);
+      color: white;
+      font-size: 1.15rem;
+    }
+    .brand-row { justify-content: flex-start; }
+    .hero h1 {
+      position: relative;
+      z-index: 1;
+      margin: 27px 0 7px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.4rem, 8vw, 4.1rem);
+      font-weight: 500;
+      letter-spacing: -.055em;
+      line-height: 1;
+    }
+    .hero .subtitle {
+      position: relative;
+      z-index: 1;
+      max-width: 430px;
+      margin: 0;
+      color: #455447;
+      font-size: 1.02rem;
+    }
+    .hero-meta {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 21px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid rgba(52, 74, 55, .16);
+      border-radius: 999px;
+      padding: 7px 11px;
+      background: rgba(255, 253, 248, .58);
+      color: #344a37;
+      font-size: .82rem;
+      font-weight: 650;
+    }
+
+    .intro {
+      margin: 25px 2px 30px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .menu-section { margin-top: 30px; }
+    .section-heading {
+      margin-bottom: 12px;
+      align-items: baseline;
+    }
+    .section-heading h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.7rem;
+      font-weight: 500;
+      letter-spacing: -.03em;
+    }
+    .section-count { color: var(--muted); font-size: .85rem; }
+
+    .dish-list {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+    }
+    .dish {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .dish:last-child { border-bottom: 0; }
+    .dish-top { align-items: flex-start; }
+    .dish h3 { margin: 0; font-size: 1rem; font-weight: 730; }
+    .dish p { margin: 5px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
+    .price { flex: 0 0 auto; font-weight: 750; white-space: nowrap; }
+    .sold-out { color: #9c3d32; font-size: .75rem; font-weight: 750; }
+
+    .admin-panel {
+      margin: 20px 0 25px;
+      border: 1px solid #c9d2c3;
+      border-radius: 18px;
+      padding: 19px;
+      background: #f0f3eb;
+    }
+    .admin-panel h2 { margin: 0 0 5px; font-size: 1rem; }
+    .admin-panel > p { margin: 0 0 16px; color: var(--muted); font-size: .87rem; line-height: 1.45; }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field label { color: #57574d; font-size: .78rem; font-weight: 700; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid #d6d7ce;
+      border-radius: 10px;
+      padding: 9px 11px;
+      background: white;
+      color: var(--ink);
+    }
+    .field textarea { min-height: 76px; resize: vertical; }
+    .admin-items { display: grid; gap: 8px; margin-top: 16px; }
+    .admin-item {
+      border: 1px solid #dfe3d9;
+      border-radius: 12px;
+      padding: 9px 10px 9px 13px;
+      background: white;
+    }
+    .admin-item-name { min-width: 0; }
+    .admin-item-name strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .admin-item-name span { color: var(--muted); font-size: .78rem; }
+    .admin-item-actions { display: flex; flex: 0 0 auto; gap: 7px; }
+    .admin-item-actions .button { padding: 7px 10px; }
+    .admin-item.unavailable { opacity: .58; }
+    .add-form {
+      display: grid;
+      grid-template-columns: 1fr 130px;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    .add-form .wide { grid-column: 1 / -1; }
+    .add-form .button { grid-column: 1 / -1; justify-self: start; }
+    .admin-note { margin: 14px 0 0 !important; font-size: .78rem !important; }
+    .empty { padding: 24px; color: var(--muted); text-align: center; }
+
+    footer {
+      margin-top: 36px;
+      padding-top: 17px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .8rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 20;
+      max-width: calc(100vw - 36px);
+      border-radius: 12px;
+      padding: 12px 16px;
+      background: #292820;
+      color: white;
+      box-shadow: 0 8px 30px #29282033;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    dialog {
+      width: min(100% - 28px, 440px);
+      border: 0;
+      border-radius: 20px;
+      padding: 22px;
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 18px 70px #17170f55;
+    }
+    dialog::backdrop { background: #18181088; }
+    dialog h2 { margin: 0 0 17px; font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+    .modal-fields { display: grid; gap: 12px; }
+    .modal-actions { justify-content: flex-end; margin-top: 18px; }
+
+    @media (max-width: 520px) {
+      .shell { width: min(100% - 22px, 760px); padding-top: 16px; }
+      .topbar { margin-bottom: 14px; }
+      .hero { border-radius: 21px; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .dish { padding: 16px; }
+      .admin-item { align-items: flex-start; }
+      .admin-item-actions { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topbar">
+      <p class="eyebrow">Menú digital · Demo piloto</p>
+      <button class="button secondary small" id="admin-toggle" type="button">Editar menú</button>
+    </div>
+
+    <header class="hero">
+      <div class="brand-row">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span class="eyebrow">Café de barrio · Desde 2018</span>
+      </div>
+      <h1 id="restaurant-name">Café Esquina</h1>
+      <p class="subtitle" id="restaurant-subtitle">Buen café, algo rico y un ratito para ti.</p>
+      <div class="hero-meta">
+        <span class="pill">☕ Café y cocina casera</span>
+        <span class="pill">◷ Lun–Sáb · 8:00–18:00</span>
+      </div>
+    </header>
+
+    <p class="intro">Preparamos cada pedido al momento con ingredientes sencillos y de temporada. ¡Bienvenido!</p>
+
+    <section class="admin-panel" id="admin-panel" hidden aria-label="Panel de edición">
+      <h2>Tu menú, a tu manera</h2>
+      <p>Los cambios se guardan automáticamente en este navegador. En esta demo no se publican en otros dispositivos.</p>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="setting-name">Nombre del local</label>
+          <input id="setting-name" maxlength="60" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="setting-currency">Moneda de muestra</label>
+          <select id="setting-currency">
+            <option value="USD">USD · Dólar</option>
+            <option value="MXN">MXN · Peso mexicano</option>
+            <option value="COP">COP · Peso colombiano</option>
+            <option value="EUR">EUR · Euro</option>
+            <option value="ARS">ARS · Peso argentino</option>
+            <option value="CLP">CLP · Peso chileno</option>
+            <option value="PEN">PEN · Sol</option>
+          </select>
+        </div>
+        <div class="field" style="grid-column: 1 / -1">
+          <label for="setting-subtitle">Frase corta</label>
+          <input id="setting-subtitle" maxlength="100" autocomplete="off">
+        </div>
+      </div>
+      <button class="button secondary small" id="save-settings" type="button">Guardar datos del local</button>
+      <div class="admin-items" id="admin-items"></div>
+      <form class="add-form" id="add-form">
+        <div class="field">
+          <label for="new-name">Nombre del producto</label>
+          <input id="new-name" required maxlength="70" placeholder="Ej. Limonada de la casa">
+        </div>
+        <div class="field">
+          <label for="new-price">Precio</label>
+          <input id="new-price" required type="number" min="0" step="0.01" inputmode="decimal" placeholder="4.50">
+        </div>
+        <div class="field">
+          <label for="new-category">Categoría</label>
+          <input id="new-category" required maxlength="40" list="category-options" placeholder="Bebidas">
+          <datalist id="category-options"></datalist>
+        </div>
+        <div class="field">
+          <label for="new-description">Descripción (opcional)</label>
+          <input id="new-description" maxlength="140" placeholder="Fría, cítrica y hecha al momento">
+        </div>
+        <button class="button small" type="submit">+ Agregar producto</button>
+      </form>
+      <p class="admin-note">Consejo: usa “Ocultar” cuando un producto se agote y vuelve a mostrarlo cuando esté disponible.</p>
+    </section>
+
+    <div id="menu-content" aria-live="polite"></div>
+
+    <footer>
+      Precios de demostración. Pregunta por opciones sin azúcar o alternativas vegetales.<br>
+      Demo local: los cambios quedan guardados solo en este dispositivo.
+    </footer>
+  </main>
+
+  <dialog id="edit-dialog">
+    <form id="edit-form">
+      <h2>Editar producto</h2>
+      <div class="modal-fields">
+        <div class="field">
+          <label for="edit-name">Nombre</label>
+          <input id="edit-name" required maxlength="70">
+        </div>
+        <div class="field">
+          <label for="edit-description">Descripción</label>
+          <textarea id="edit-description" maxlength="140"></textarea>
+        </div>
+        <div class="settings-grid">
+          <div class="field">
+            <label for="edit-price">Precio</label>
+            <input id="edit-price" required type="number" min="0" step="0.01" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="edit-category">Categoría</label>
+            <input id="edit-category" required maxlength="40">
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="button secondary small" id="cancel-edit" type="button">Cancelar</button>
+        <button class="button small" type="submit">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const STORAGE_KEY = "cafe-esquina-menu-demo-v1";
+    const sampleData = {
+      name: "Café Esquina",
+      subtitle: "Buen café, algo rico y un ratito para ti.",
+      currency: "USD",
+      items: [
+        { id: "espresso", name: "Espresso", description: "Corto, intenso y recién molido.", category: "Cafés", price: 2, available: true },
+        { id: "cappuccino", name: "Capuchino", description: "Espresso doble con leche cremosa y cacao.", category: "Cafés", price: 3.5, available: true },
+        { id: "iced-latte", name: "Latte frío", description: "Espresso, leche y hielo.", category: "Cafés", price: 4, available: true },
+        { id: "avocado-toast", name: "Tostada de aguacate", description: "Pan de masa madre, aguacate, limón y semillas.", category: "Para comer", price: 6, available: true },
+        { id: "croissant", name: "Croissant de mantequilla", description: "Horneado cada mañana.", category: "Para comer", price: 3, available: true },
+        { id: "chicken-sandwich", name: "Sándwich de pollo", description: "Pollo a la plancha, hojas verdes y aderezo de la casa.", category: "Para comer", price: 8, available: true },
+        { id: "brownie", name: "Brownie de chocolate", description: "Hecho en casa; pregunta por el de hoy.", category: "Algo dulce", price: 3.5, available: true },
+        { id: "lemon-cake", name: "Queque de limón", description: "Suave, con glaseado cítrico.", category: "Algo dulce", price: 3, available: false }
+      ]
+    };
+
+    const clone = (value) => JSON.parse(JSON.stringify(value));
+    let data = loadData();
+    let adminMode = false;
+    let editingId = null;
+    let toastTimer;
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return clone(sampleData);
+        const parsed = JSON.parse(saved);
+        if (!parsed || typeof parsed.name !== "string" || !Array.isArray(parsed.items)) return clone(sampleData);
+        return {
+          ...sampleData,
+          ...parsed,
+          items: parsed.items.filter((item) =>
+            item && typeof item.id === "string" && typeof item.name === "string" &&
+            typeof item.category === "string" && Number.isFinite(Number(item.price))
+          )
+        };
+      } catch {
+        return clone(sampleData);
+      }
+    }
+
+    function persist(message = "Cambios guardados en este dispositivo.") {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        render();
+        showToast(message);
+      } catch {
+        showToast("No se pudieron guardar los cambios en este navegador.");
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+    }
+
+    function formatPrice(price) {
+      const currency = /^[A-Z]{3}$/.test(data.currency) ? data.currency : "USD";
+      try {
+        return new Intl.NumberFormat(navigator.language || "es", {
+          style: "currency",
+          currency,
+          maximumFractionDigits: 2
+        }).format(Number(price));
+      } catch {
+        return `${Number(price).toFixed(2)} ${currency}`;
+      }
+    }
+
+    function renderMenu() {
+      const content = document.getElementById("menu-content");
+      const visibleItems = data.items.filter((item) => item.available);
+      const categories = [...new Set(visibleItems.map((item) => item.category.trim()).filter(Boolean))];
+      if (!categories.length) {
+        content.innerHTML = '<div class="dish-list empty">Todavía no hay productos disponibles en el menú.</div>';
+        return;
+      }
+      content.innerHTML = categories.map((category) => {
+        const items = visibleItems.filter((item) => item.category.trim() === category);
+        return `
+          <section class="menu-section" aria-label="${escapeHtml(category)}">
+            <div class="section-heading">
+              <h2>${escapeHtml(category)}</h2>
+              <span class="section-count">${items.length} ${items.length === 1 ? "opción" : "opciones"}</span>
+            </div>
+            <div class="dish-list">
+              ${items.map((item) => `
+                <article class="dish">
+                  <div class="dish-top">
+                    <div>
+                      <h3>${escapeHtml(item.name)}</h3>
+                      ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+                    </div>
+                    <span class="price">${formatPrice(item.price)}</span>
+                  </div>
+                </article>
+              `).join("")}
+            </div>
+          </section>
+        `;
+      }).join("");
+    }
+
+    function renderAdmin() {
+      const panel = document.getElementById("admin-panel");
+      panel.hidden = !adminMode;
+      if (!adminMode) return;
+
+      document.getElementById("setting-name").value = data.name;
+      document.getElementById("setting-subtitle").value = data.subtitle;
+      document.getElementById("setting-currency").value = data.currency;
+      const categories = [...new Set(data.items.map((item) => item.category.trim()).filter(Boolean))];
+      document.getElementById("category-options").innerHTML =
+        categories.map((category) => `<option value="${escapeHtml(category)}"></option>`).join("");
+      document.getElementById("admin-items").innerHTML = data.items.length
+        ? data.items.map((item) => `
+          <div class="admin-item ${item.available ? "" : "unavailable"}">
+            <div class="admin-item-name">
+              <strong>${escapeHtml(item.name)} · ${formatPrice(item.price)}</strong>
+              <span>${escapeHtml(item.category)}${item.available ? "" : " · Agotado/oculto"}</span>
+            </div>
+            <div class="admin-item-actions">
+              <button class="button secondary small" type="button" data-edit="${escapeHtml(item.id)}">Editar</button>
+              <button class="button secondary small" type="button" data-toggle="${escapeHtml(item.id)}">${item.available ? "Ocultar" : "Mostrar"}</button>
+              <button class="button danger small" type="button" data-delete="${escapeHtml(item.id)}" aria-label="Eliminar ${escapeHtml(item.name)}">×</button>
+            </div>
+          </div>
+        `).join("")
+        : '<div class="empty">Agrega el primer producto usando el formulario de abajo.</div>';
+    }
+
+    function render() {
+      document.title = `${data.name} | Menú`;
+      document.getElementById("restaurant-name").textContent = data.name;
+      document.getElementById("restaurant-subtitle").textContent = data.subtitle;
+      renderMenu();
+      renderAdmin();
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    document.getElementById("admin-toggle").addEventListener("click", (event) => {
+      adminMode = !adminMode;
+      event.currentTarget.textContent = adminMode ? "Ver menú" : "Editar menú";
+      render();
+      if (adminMode) document.getElementById("admin-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    document.getElementById("save-settings").addEventListener("click", () => {
+      const name = document.getElementById("setting-name").value.trim();
+      const subtitle = document.getElementById("setting-subtitle").value.trim();
+      if (!name || !subtitle) {
+        showToast("Escribe el nombre del local y una frase corta.");
+        return;
+      }
+      data.name = name;
+      data.subtitle = subtitle;
+      data.currency = document.getElementById("setting-currency").value;
+      persist("Datos del local actualizados.");
+    });
+
+    document.getElementById("add-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = document.getElementById("new-name").value.trim();
+      const category = document.getElementById("new-category").value.trim();
+      const price = Number(document.getElementById("new-price").value);
+      const description = document.getElementById("new-description").value.trim();
+      if (!name || !category || !Number.isFinite(price) || price < 0) {
+        showToast("Revisa el nombre, la categoría y el precio.");
+        return;
+      }
+      data.items.push({
+        id: globalThis.crypto?.randomUUID?.() || `item-${Date.now()}`,
+        name, category, price, description, available: true
+      });
+      event.currentTarget.reset();
+      persist("Producto agregado al menú.");
+    });
+
+    document.getElementById("admin-items").addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const item = data.items.find((entry) => entry.id === button.dataset.edit);
+      if (item) {
+        editingId = item.id;
+        document.getElementById("edit-name").value = item.name;
+        document.getElementById("edit-description").value = item.description || "";
+        document.getElementById("edit-price").value = item.price;
+        document.getElementById("edit-category").value = item.category;
+        document.getElementById("edit-dialog").showModal();
+      }
+      const toggleId = button.dataset.toggle;
+      if (toggleId) {
+        const target = data.items.find((entry) => entry.id === toggleId);
+        if (target) {
+          target.available = !target.available;
+          persist(target.available ? "Producto visible en el menú." : "Producto oculto del menú.");
+        }
+      }
+      const deleteId = button.dataset.delete;
+      if (deleteId) {
+        data.items = data.items.filter((entry) => entry.id !== deleteId);
+        persist("Producto eliminado.");
+      }
+    });
+
+    document.getElementById("edit-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const item = data.items.find((entry) => entry.id === editingId);
+      if (!item) return;
+      const price = Number(document.getElementById("edit-price").value);
+      const name = document.getElementById("edit-name").value.trim();
+      const category = document.getElementById("edit-category").value.trim();
+      if (!name || !category || !Number.isFinite(price) || price < 0) {
+        showToast("Revisa el nombre, la categoría y el precio.");
+        return;
+      }
+      item.name = name;
+      item.description = document.getElementById("edit-description").value.trim();
+      item.price = price;
+      item.category = category;
+      document.getElementById("edit-dialog").close();
+      persist("Producto actualizado.");
+    });
+
+    document.getElementById("cancel-edit").addEventListener("click", () => {
+      document.getElementById("edit-dialog").close();
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -161,6 +161,20 @@
       font-weight: 500;
       letter-spacing: -.03em;
     }
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-icon {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--soft);
+      font-size: 1.15rem;
+    }
     .section-count { color: var(--muted); font-size: .85rem; }
 
     .dish-list {
@@ -175,6 +189,17 @@
     }
     .dish:last-child { border-bottom: 0; }
     .dish-top { align-items: flex-start; }
+    .dish-title { display: flex; align-items: center; gap: 10px; }
+    .dish-icon {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--soft);
+      font-size: 1.1rem;
+    }
     .dish h3 { margin: 0; font-size: 1rem; font-weight: 730; }
     .dish p { margin: 5px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.45; }
     .price { flex: 0 0 auto; font-weight: 750; white-space: nowrap; }
@@ -407,7 +432,8 @@
         { id: "croissant", name: "Croissant de mantequilla", description: "Horneado cada mañana.", category: "Para comer", price: 3, available: true },
         { id: "chicken-sandwich", name: "Sándwich de pollo", description: "Pollo a la plancha, hojas verdes y aderezo de la casa.", category: "Para comer", price: 8, available: true },
         { id: "brownie", name: "Brownie de chocolate", description: "Hecho en casa; pregunta por el de hoy.", category: "Algo dulce", price: 3.5, available: true },
-        { id: "lemon-cake", name: "Queque de limón", description: "Suave, con glaseado cítrico.", category: "Algo dulce", price: 3, available: false }
+        { id: "lemon-cake", name: "Queque de limón", description: "Suave, con glaseado cítrico.", category: "Algo dulce", price: 3, available: false },
+        { id: "ice-cream", name: "Helado artesanal", description: "Dos bolas; pregunta por los sabores del día.", category: "Helados", price: 4.5, available: true }
       ]
     };
 
@@ -465,6 +491,32 @@
       }
     }
 
+    function normalizeText(value) {
+      return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    function iconForCategory(category) {
+      const value = normalizeText(category);
+      if (value.includes("helado")) return "🍦";
+      if (value.includes("cafe") || value.includes("bebida")) return "☕";
+      if (value.includes("dulce") || value.includes("postre")) return "🍰";
+      if (value.includes("comer") || value.includes("comida") || value.includes("plato")) return "🍽️";
+      return "🍽️";
+    }
+
+    function iconForItem(item) {
+      const value = normalizeText(item.name);
+      if (value.includes("helado")) return "🍦";
+      if (value.includes("cafe") || value.includes("espresso") || value.includes("capuchino") ||
+          value.includes("latte") || value.includes("moka")) return "☕";
+      if (value.includes("croissant")) return "🥐";
+      if (value.includes("tostada") || value.includes("toast")) return "🍞";
+      if (value.includes("sandwich") || value.includes("emparedado")) return "🥪";
+      if (value.includes("brownie")) return "🍫";
+      if (value.includes("queque") || value.includes("pastel") || value.includes("cake")) return "🍰";
+      return iconForCategory(item.category);
+    }
+
     function renderMenu() {
       const content = document.getElementById("menu-content");
       const visibleItems = data.items.filter((item) => item.available);
@@ -478,16 +530,22 @@
         return `
           <section class="menu-section" aria-label="${escapeHtml(category)}">
             <div class="section-heading">
-              <h2>${escapeHtml(category)}</h2>
+              <div class="section-title">
+                <span class="section-icon" aria-hidden="true">${iconForCategory(category)}</span>
+                <h2>${escapeHtml(category)}</h2>
+              </div>
               <span class="section-count">${items.length} ${items.length === 1 ? "opción" : "opciones"}</span>
             </div>
             <div class="dish-list">
               ${items.map((item) => `
                 <article class="dish">
                   <div class="dish-top">
-                    <div>
+                    <div class="dish-title">
+                      <span class="dish-icon" aria-hidden="true">${iconForItem(item)}</span>
+                      <div>
                       <h3>${escapeHtml(item.name)}</h3>
                       ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+                      </div>
                     </div>
                     <span class="price">${formatPrice(item.price)}</span>
                   </div>

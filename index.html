@@ -322,6 +322,21 @@
     dialog h2 { margin: 0 0 17px; font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
     .modal-fields { display: grid; gap: 12px; }
     .modal-actions { justify-content: flex-end; margin-top: 18px; }
+    .auth-error {
+      margin: 12px 0 0;
+      color: #9c3d32;
+      font-size: .88rem;
+      line-height: 1.4;
+    }
+    .menu-error {
+      margin: 18px 0;
+      border: 1px solid #d6a49c;
+      border-radius: 14px;
+      padding: 14px 16px;
+      background: #fff3f0;
+      color: #7d3028;
+      line-height: 1.45;
+    }
 
     @media (max-width: 520px) {
       .shell { width: min(100% - 22px, 760px); padding-top: 16px; }
@@ -358,7 +373,7 @@
 
     <section class="admin-panel" id="admin-panel" hidden aria-label="Panel de edición">
       <h2>Tu menú, a tu manera</h2>
-      <p>Los cambios se guardan automáticamente en este navegador. En esta demo no se publican en otros dispositivos.</p>
+      <p>Los cambios se guardan en el menú público y solo las cuentas autorizadas pueden editarlos.</p>
       <div class="settings-grid">
         <div class="field">
           <label for="setting-name">Nombre del local</label>
@@ -410,9 +425,32 @@
 
     <footer>
       Precios de demostración. Pregunta por opciones sin azúcar o alternativas vegetales.<br>
-      Demo local: los cambios quedan guardados solo en este dispositivo.
+      La edición segura requiere configurar el servicio de autenticación y datos.
     </footer>
   </main>
+
+  <dialog id="auth-dialog">
+    <form id="auth-form">
+      <h2>Acceso del dueño</h2>
+      <p id="auth-help">Escribe el correo autorizado y te enviaremos un código de un solo uso.</p>
+      <div class="modal-fields">
+        <div class="field" id="email-step">
+          <label for="auth-email">Correo del dueño</label>
+          <input id="auth-email" type="email" required maxlength="254" autocomplete="email">
+        </div>
+        <div class="field" id="otp-step" hidden>
+          <label for="auth-code">Código de 6 dígitos</label>
+          <input id="auth-code" type="text" required inputmode="numeric" autocomplete="one-time-code"
+            pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="123456">
+        </div>
+      </div>
+      <p class="auth-error" id="auth-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="button secondary small" id="cancel-auth" type="button">Cancelar</button>
+        <button class="button small" id="auth-submit" type="submit">Enviar código</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="edit-dialog">
     <form id="edit-form">
@@ -446,7 +484,10 @@
   <div class="toast" id="toast" role="status"></div>
 
   <script>
-    const STORAGE_KEY = "cafe-esquina-menu-demo-v1";
+    const SUPABASE_URL = ""; // Project URL from Supabase settings.
+    const SUPABASE_ANON_KEY = ""; // Public anon key; database RLS protects writes.
+    const MENU_ROW_ID = 1;
+    const SESSION_KEY = "cafe-esquina-owner-session";
     const sampleData = {
       name: "Café Esquina",
       subtitle: "Buen café, algo rico y un ratito para ti.",
@@ -465,37 +506,169 @@
     };
 
     const clone = (value) => JSON.parse(JSON.stringify(value));
-    let data = loadData();
+    let data = clone(sampleData);
     let adminMode = false;
+    let ownerSession = readSession();
+    let isOwner = false;
     let editingId = null;
     let toastTimer;
 
-    function loadData() {
+    function isBackendConfigured() {
+      return /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(SUPABASE_URL) &&
+        SUPABASE_ANON_KEY.length > 20;
+    }
+
+    function readSession() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (!saved) return clone(sampleData);
-        const parsed = JSON.parse(saved);
-        if (!parsed || typeof parsed.name !== "string" || !Array.isArray(parsed.items)) return clone(sampleData);
-        return {
-          ...sampleData,
-          ...parsed,
-          items: parsed.items.filter((item) =>
-            item && typeof item.id === "string" && typeof item.name === "string" &&
-            typeof item.category === "string" && Number.isFinite(Number(item.price))
-          )
-        };
+        const saved = sessionStorage.getItem(SESSION_KEY);
+        return saved ? JSON.parse(saved) : null;
       } catch {
-        return clone(sampleData);
+        return null;
       }
     }
 
-    function persist(message = "Cambios guardados en este dispositivo.") {
+    function saveSession(response) {
+      ownerSession = {
+        accessToken: response.access_token,
+        refreshToken: response.refresh_token,
+        expiresAt: Date.now() + Number(response.expires_in || 3600) * 1000,
+        userId: response.user?.id
+      };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(ownerSession));
+    }
+
+    function clearSession() {
+      ownerSession = null;
+      isOwner = false;
+      adminMode = false;
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById("admin-toggle").textContent = "Editar menú";
+      render();
+    }
+
+    async function supabaseRequest(path, { method = "GET", body, token, prefer } = {}) {
+      if (!isBackendConfigured()) throw new Error("La edición segura todavía no está configurada.");
+      const headers = {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token || SUPABASE_ANON_KEY}`
+      };
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      if (prefer) headers.Prefer = prefer;
+
+      const response = await fetch(`${SUPABASE_URL.replace(/\/$/, "")}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+      const raw = await response.text();
+      let payload = null;
+      if (raw) {
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          payload = { message: raw };
+        }
+      }
+      if (!response.ok) {
+        const error = new Error(payload?.msg || payload?.message || `Solicitud fallida (${response.status}).`);
+        error.status = response.status;
+        throw error;
+      }
+      return payload;
+    }
+
+    async function refreshSession() {
+      if (!ownerSession?.refreshToken) throw new Error("Tu sesión venció. Solicita otro código.");
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        const response = await supabaseRequest("/auth/v1/token?grant_type=refresh_token", {
+          method: "POST",
+          body: { refresh_token: ownerSession.refreshToken }
+        });
+        saveSession(response);
+        return ownerSession.accessToken;
+      } catch (error) {
+        clearSession();
+        throw new Error("Tu sesión venció. Solicita otro código para editar.");
+      }
+    }
+
+    async function getAccessToken() {
+      if (!ownerSession?.accessToken) throw new Error("Inicia sesión para guardar cambios.");
+      if (ownerSession.expiresAt < Date.now() + 30000) return refreshSession();
+      return ownerSession.accessToken;
+    }
+
+    async function authenticatedRequest(path, options = {}) {
+      let token = await getAccessToken();
+      try {
+        return await supabaseRequest(path, { ...options, token });
+      } catch (error) {
+        if (error.status !== 401 || !ownerSession?.refreshToken) throw error;
+        token = await refreshSession();
+        return supabaseRequest(path, { ...options, token });
+      }
+    }
+
+    function validateMenu(value) {
+      if (!value || typeof value.name !== "string" || typeof value.subtitle !== "string" ||
+          typeof value.currency !== "string" || !Array.isArray(value.items)) {
+        throw new Error("Los datos guardados del menú no tienen un formato válido.");
+      }
+      const validItems = value.items.every((item) =>
+        item && typeof item.id === "string" && typeof item.name === "string" &&
+        typeof item.category === "string" && Number.isFinite(Number(item.price)) &&
+        typeof item.available === "boolean"
+      );
+      if (!validItems) throw new Error("Hay un producto del menú con datos incompletos.");
+      return value;
+    }
+
+    async function loadMenu() {
+      if (!isBackendConfigured()) {
+        data = clone(sampleData);
+        render();
+        return true;
+      }
+      const content = document.getElementById("menu-content");
+      content.textContent = "Cargando menú…";
+      try {
+        const rows = await supabaseRequest(
+          `/rest/v1/menu_state?select=data&id=eq.${MENU_ROW_ID}`
+        );
+        if (!Array.isArray(rows) || rows.length !== 1) {
+          throw new Error("No se encontró el menú configurado en la base de datos.");
+        }
+        data = validateMenu(rows[0].data);
+        render();
+        return true;
+      } catch (error) {
+        console.error("No se pudo cargar el menú público.", error);
+        content.innerHTML = `<p class="menu-error">No se pudo cargar el menú. ${escapeHtml(error.message)}</p>`;
+        return false;
+      }
+    }
+
+    async function persist(previousData, message) {
+      if (!isOwner) {
+        data = previousData;
+        render();
+        showToast("Inicia sesión como dueño para guardar cambios.");
+        return false;
+      }
+      try {
+        await authenticatedRequest(`/rest/v1/menu_state?id=eq.${MENU_ROW_ID}`, {
+          method: "PATCH",
+          body: { data },
+          prefer: "return=minimal"
+        });
         render();
         showToast(message);
-      } catch {
-        showToast("No se pudieron guardar los cambios en este navegador.");
+        return true;
+      } catch (error) {
+        data = previousData;
+        render();
+        showToast(`No se guardó el cambio: ${error.message}`);
+        return false;
       }
     }
 
@@ -628,27 +801,145 @@
       toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
     }
 
-    document.getElementById("admin-toggle").addEventListener("click", (event) => {
-      adminMode = !adminMode;
-      event.currentTarget.textContent = adminMode ? "Ver menú" : "Editar menú";
+    let otpSent = false;
+
+    function showAuthError(message) {
+      const error = document.getElementById("auth-error");
+      error.textContent = message;
+      error.hidden = false;
+    }
+
+    function resetAuthDialog() {
+      otpSent = false;
+      document.getElementById("auth-form").reset();
+      document.getElementById("email-step").hidden = false;
+      document.getElementById("otp-step").hidden = true;
+      document.getElementById("auth-email").required = true;
+      document.getElementById("auth-code").required = false;
+      document.getElementById("auth-help").textContent =
+        "Escribe el correo autorizado y te enviaremos un código de un solo uso.";
+      document.getElementById("auth-submit").textContent = "Enviar código";
+      document.getElementById("auth-error").hidden = true;
+    }
+
+    async function verifyOwnerAccess() {
+      if (!ownerSession?.userId) throw new Error("No pudimos verificar la cuenta.");
+      const rows = await authenticatedRequest(
+        `/rest/v1/menu_admins?select=user_id&user_id=eq.${encodeURIComponent(ownerSession.userId)}&limit=1`
+      );
+      if (!Array.isArray(rows) || rows.length !== 1) {
+        throw new Error("Este correo no está autorizado para editar este menú.");
+      }
+      isOwner = true;
+    }
+
+    async function fetchMenuData() {
+      const rows = await supabaseRequest(
+        `/rest/v1/menu_state?select=data&id=eq.${MENU_ROW_ID}`
+      );
+      if (!Array.isArray(rows) || rows.length !== 1) {
+        throw new Error("No se encontró el menú configurado en la base de datos.");
+      }
+      data = validateMenu(rows[0].data);
+    }
+
+    async function finishOwnerLogin(email, code) {
+      const response = await supabaseRequest("/auth/v1/verify", {
+        method: "POST",
+        body: { email, token: code, type: "email" }
+      });
+      if (!response?.access_token || !response?.refresh_token || !response.user?.id) {
+        throw new Error("La respuesta de autenticación no fue válida.");
+      }
+      saveSession(response);
+      await verifyOwnerAccess();
+      await fetchMenuData();
+      adminMode = true;
+      document.getElementById("admin-toggle").textContent = "Cerrar sesión";
+      document.getElementById("auth-dialog").close();
+      resetAuthDialog();
       render();
-      if (adminMode) document.getElementById("admin-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("admin-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+      showToast("Acceso autorizado. Los cambios se guardarán en el menú público.");
+    }
+
+    document.getElementById("admin-toggle").addEventListener("click", async () => {
+      if (!isBackendConfigured()) {
+        showToast("La edición segura aún no está configurada.");
+        return;
+      }
+      if (isOwner) {
+        let message = "Sesión cerrada.";
+        try {
+          const token = await getAccessToken();
+          await supabaseRequest("/auth/v1/logout", { method: "POST", token });
+        } catch (error) {
+          message = "Se cerró esta sesión, pero no se pudo revocar en el servidor.";
+          console.error("No se pudo revocar la sesión del dueño.", error);
+        }
+        clearSession();
+        showToast(message);
+        return;
+      }
+      resetAuthDialog();
+      document.getElementById("auth-dialog").showModal();
+      document.getElementById("auth-email").focus();
     });
 
-    document.getElementById("save-settings").addEventListener("click", () => {
+    document.getElementById("auth-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = document.getElementById("auth-submit");
+      const error = document.getElementById("auth-error");
+      error.hidden = true;
+      submit.disabled = true;
+      try {
+        const email = document.getElementById("auth-email").value.trim().toLowerCase();
+        if (!otpSent) {
+          await supabaseRequest("/auth/v1/otp", {
+            method: "POST",
+            body: { email, create_user: false }
+          });
+          otpSent = true;
+          document.getElementById("email-step").hidden = true;
+          document.getElementById("auth-email").required = false;
+          document.getElementById("otp-step").hidden = false;
+          document.getElementById("auth-code").required = true;
+          document.getElementById("auth-help").textContent =
+            `Ingresa el código de un solo uso que enviamos a ${email}.`;
+          submit.textContent = "Verificar código";
+          document.getElementById("auth-code").focus();
+        } else {
+          const code = document.getElementById("auth-code").value.trim();
+          await finishOwnerLogin(email, code);
+        }
+      } catch (authError) {
+        clearSession();
+        showAuthError(authError.message || "No se pudo verificar el acceso.");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    document.getElementById("cancel-auth").addEventListener("click", () => {
+      document.getElementById("auth-dialog").close();
+      resetAuthDialog();
+    });
+
+    document.getElementById("save-settings").addEventListener("click", async () => {
       const name = document.getElementById("setting-name").value.trim();
       const subtitle = document.getElementById("setting-subtitle").value.trim();
       if (!name || !subtitle) {
         showToast("Escribe el nombre del local y una frase corta.");
         return;
       }
+      const previousData = clone(data);
       data.name = name;
       data.subtitle = subtitle;
       data.currency = document.getElementById("setting-currency").value;
-      persist("Datos del local actualizados.");
+      await persist(previousData, "Datos del local actualizados.");
     });
 
-    document.getElementById("add-form").addEventListener("submit", (event) => {
+    document.getElementById("add-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const name = document.getElementById("new-name").value.trim();
       const category = document.getElementById("new-category").value.trim();
@@ -658,15 +949,15 @@
         showToast("Revisa el nombre, la categoría y el precio.");
         return;
       }
+      const previousData = clone(data);
       data.items.push({
         id: globalThis.crypto?.randomUUID?.() || `item-${Date.now()}`,
         name, category, price, description, available: true
       });
-      event.currentTarget.reset();
-      persist("Producto agregado al menú.");
+      if (await persist(previousData, "Producto agregado al menú.")) event.currentTarget.reset();
     });
 
-    document.getElementById("admin-items").addEventListener("click", (event) => {
+    document.getElementById("admin-items").addEventListener("click", async (event) => {
       const button = event.target.closest("button");
       if (!button) return;
       const item = data.items.find((entry) => entry.id === button.dataset.edit);
@@ -682,18 +973,20 @@
       if (toggleId) {
         const target = data.items.find((entry) => entry.id === toggleId);
         if (target) {
+          const previousData = clone(data);
           target.available = !target.available;
-          persist(target.available ? "Producto visible en el menú." : "Producto oculto del menú.");
+          await persist(previousData, target.available ? "Producto visible en el menú." : "Producto oculto del menú.");
         }
       }
       const deleteId = button.dataset.delete;
       if (deleteId) {
+        const previousData = clone(data);
         data.items = data.items.filter((entry) => entry.id !== deleteId);
-        persist("Producto eliminado.");
+        await persist(previousData, "Producto eliminado.");
       }
     });
 
-    document.getElementById("edit-form").addEventListener("submit", (event) => {
+    document.getElementById("edit-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const item = data.items.find((entry) => entry.id === editingId);
       if (!item) return;
@@ -704,19 +997,36 @@
         showToast("Revisa el nombre, la categoría y el precio.");
         return;
       }
+      const previousData = clone(data);
       item.name = name;
       item.description = document.getElementById("edit-description").value.trim();
       item.price = price;
       item.category = category;
-      document.getElementById("edit-dialog").close();
-      persist("Producto actualizado.");
+      if (await persist(previousData, "Producto actualizado.")) {
+        document.getElementById("edit-dialog").close();
+      }
     });
 
     document.getElementById("cancel-edit").addEventListener("click", () => {
       document.getElementById("edit-dialog").close();
     });
 
-    render();
+    async function initialize() {
+      const menuLoaded = await loadMenu();
+      if (!menuLoaded || !isBackendConfigured() || !ownerSession) return;
+      try {
+        await verifyOwnerAccess();
+        adminMode = true;
+        document.getElementById("admin-toggle").textContent = "Cerrar sesión";
+        render();
+      } catch (error) {
+        console.error("La sesión guardada ya no está autorizada.", error);
+        clearSession();
+        showToast("La sesión expiró. Solicita un nuevo código para editar.");
+      }
+    }
+
+    initialize();
   </script>
 </body>
 </html>
